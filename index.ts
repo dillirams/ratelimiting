@@ -1,10 +1,11 @@
 import express from 'express'
 import { rateLimit,ipKeyGenerator } from 'express-rate-limit'
 import { createClient } from "redis"
-
+import cors from 'cors'
 
 const app= express();
 app.use(express.json());
+app.use(cors())
 
 
 const client = await createClient()
@@ -54,12 +55,32 @@ app.post("/opt",async(req,res)=>{
 
 
 app.post("/verify-otp", async(req,res)=>{
-    const otp=req.body.otp;
-    const email=req.body.email;
+   const {otp, email, newPassword, token}=req.body;
+   console.log(newPassword);
+   
     if(!otp || !email) return "Please enter otp";
-
+    console.log(otp);
     const value= await client.get(`otp:${email}`);
-    
+    console.log(token);
+
+    let formData=new FormData();
+    formData.append('secret',"0x4AAAAAACMdZuiiDJoBD2HEOK0KmPEPTq0");
+    formData.append("token",token)
+
+    const url="https://challenges.cloudflare.com/turnstile/v0/siteverify";
+
+    const result = await fetch(url, {
+		body: formData,
+		method: 'POST',
+	});
+  const challengeSucceeded = await result.json();
+  console.log(challengeSucceeded.success);
+  if(!challengeSucceeded.success){
+    return res.status(403).json({
+        message:"invalid captcha"
+    })
+  }
+
     if(otp!==value){
       return  res.status(400).json({
             message:"invalid otp "
